@@ -35,4 +35,8 @@ def add_dataset(session, name, rows, owner):
 def import_dataset(session, payload, owner):
     dataset = add_dataset(session, payload.name, read_rows(payload.csv, SPEC['columns']), owner)
     session.commit()
+    # 新台账可能是晚到的跨批桥接记录；立即对账会把失去独立性的已签盲验撤下。
+    from src.services.blind import reconcile_all
+    reconcile_all(session)
+    session.commit()
     return overview(dataset)

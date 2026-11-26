@@ -49,3 +49,13 @@ CSV 列顺序固定为 `id,bench,session,split,diameter_mm`。每行是一根吹
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=projects/yangyang-glass-kde/backend \
   python3.11 test-artifacts/yangyang-glass-kde/tests/domain_checks.py
 ```
+
+## 跨批盲验独立性
+
+盲验批次可能更换场次名，但跨批记录中的相同测件编号仍是同一测件。以场次为节点、相同测件编号为边构造并查集：两个场次共享测件编号时合并，经第三场次间接连通时也属于同一场次等价分量。场次名本身不跨批作为合并依据。
+
+盲验分数复用原运行的入选带宽与拟合场次核中心，按高斯 KDE 的稳定对数密度公式计算另一批测件的平均对数密度；全台账重拟合模型的对照分数保存在 `report_refit_mean_log_density`。原运行中 `fit` 场次是拟合用过的场次，`holdout` 场次是带宽选择用过的场次。盲验目标场次的等价分量一旦连接到这些节点，只能留评分和依据，不能签发。
+
+签发时冻结分数、评分模型口径、使用场次、当时的等价图和独立性报告。晚到补录可能引入桥接测件，把此前独立的盲验场次间接连到原运行场次；此时已签分数、签发时间、备注和当时依据不覆盖，追加撤下事件并将结果从当前交班过滤。补录与签发在 SQLite 上通过 `BEGIN IMMEDIATE` 写事务二次核对；同一进程另有互斥锁。交班接口在提交点重新计算全图，只输出当前仍独立的 `signed` 结果。
+
+主要接口为 `POST /api/blind-scores`、`POST /api/blind-scores/{id}/sign`、`POST /api/blind/records`、`GET /api/handover` 与 `GET /api/handover/export`；同时挂载 `/api/blind`、`/api/blind-verifications`、`/api/blind-results` 等兼容前缀。纯领域入口位于 `src/domain/blind.py`。

@@ -37,6 +37,19 @@ def select_bandwidth(fit, holdout, minimum, maximum):
     return candidates, int(np.argmax(scores))
 
 
+def log_densities(samples, locations, bandwidth):
+    """稳定计算高斯 KDE 的对数密度，供留出/盲验平均对数密度复用。"""
+    centers = np.asarray(samples, dtype=float)
+    points = np.atleast_1d(np.asarray(locations, dtype=float))
+    squared_distances = np.square(points[:, None] - centers[None, :])
+    unnormalized = logsumexp(-squared_distances / (2 * bandwidth**2), axis=1)
+    return unnormalized - math.log(len(centers) * bandwidth) - _LOG_SQRT_TWO_PI
+
+
+def mean_log_density(samples, locations, bandwidth):
+    return float(np.mean(log_densities(samples, locations, bandwidth)))
+
+
 @dataclass(frozen=True)
 class GaussianKDE:
     samples: np.ndarray
@@ -48,6 +61,12 @@ class GaussianKDE:
             residuals = (self.samples - block[:, None]) / self.bandwidth
             blocks.append(np.exp(-0.5 * np.square(residuals)).mean(axis=1))
         return np.concatenate(blocks) / (self.bandwidth * math.exp(_LOG_SQRT_TWO_PI))
+
+    def log_density(self, locations):
+        return log_densities(self.samples, locations, self.bandwidth)
+
+    def mean_log_density(self, locations):
+        return mean_log_density(self.samples, locations, self.bandwidth)
 
     def gradient_signals(self, locations):
         """计算 h 倍对数密度导数，避开稀疏区权重同时下溢。"""

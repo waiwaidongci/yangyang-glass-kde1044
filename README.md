@@ -24,6 +24,9 @@ API 默认监听 `127.0.0.1:19347`。接口文档在 `/api/docs`，机器可读�
 2. `GET /api/spec` 查看 CSV 列、参数和结果口径。`GET /api/datasets` 查找演示台账，或用 `POST /api/datasets` 提交带 `name`、`csv` 的 JSON。
 3. `POST /api/runs` 提交 `dataset_id`、`label` 和可选的 `settings`。响应包含运行 ID 及最终状态。`GET /api/runs/{id}` 返回业务指标、表格或失败原因。
 4. 负责人调用 `POST /api/runs/{id}/review`，提交 `decision`（`approved` 或 `rejected`）和 `note`。批准后可通过 `GET /api/runs/{id}/export/{table_key}` 下载业务表。表名和字段从运行结果取得。
+5. 跨批盲验使用 `POST /api/blind-scores` 提交 `run_id` 与另一批 `rows/records/csv`（也可传 `blind_dataset_id`）。服务用原运行入选带宽和拟合核中心计算平均对数密度，并按测件编号构建跨批场次等价图；与原运行 fit/holdout 场次连通时返回 `independent=false` 且不能签发。
+6. 负责人调用 `POST /api/blind-scores/{id}/sign` 签发。晚到记录可通过 `POST /api/blind/records` 或 `POST /api/blind-scores/{id}/records` 补录；若形成到原运行场次的直接或传递连接，已签分数、签发时间和依据仍保留在 `signed_score`/`signed_basis`/`archive`，结果变为 `withdrawn` 并从交班移除。
+7. `GET /api/handover`（等价路径包括 `/api/blind/handover`、`/api/blind-scores/handover`、`/api/handovers/current`）在 IMMEDIATE 事务中重新对账，只返回当前仍独立的已签盲验结果；`/api/handover/export` 下载对应 CSV。补录与签发由进程锁和 SQLite `BEGIN IMMEDIATE` 串行化。
 
 ## 代码与配置
 
